@@ -1,0 +1,10 @@
+{
+  "name": "protonbrowser",
+  "appName": "Proton Browser",
+  "version": "0.1.0",
+  "description": "Navigateur leger pour Samsung Tizen (module TizenBrew)",
+  "packageType": "mods",
+  "websiteURL": "https://axelcope.github.io/protonbrowser/index.html",
+  "main": "inject.js",
+  "keys": []
+}
