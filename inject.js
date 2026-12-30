@@ -8,7 +8,8 @@
   var leger = lire('pb_leger') !== '0';
   var PUBS = ['doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'adservice.google.',
     'amazon-adsystem.com', 'adnxs.com', 'taboola.com', 'outbrain.com', 'criteo.', 'popads.', 'propellerads.'];
-  var x, y, curseur, barre, dernier = 0, pas = 24, dirPrec = 0;
+  var x, y, cx, cy, curseur, barre, champ, dernier = 0, pas = 40, dirPrec = 0;
+  var reste = 0, anime = false, temps = 0;
 
   function lire(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function ecrire(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -42,7 +43,29 @@
     }
   }
 
-  function placer() { curseur.style.transform = 'translate(' + x + 'px,' + y + 'px)'; }
+  // (x, y) est la cible ; (cx, cy) la position affichee, qui glisse vers elle.
+  function placer() { if (!anime) { anime = true; temps = 0; requestAnimationFrame(image); } }
+
+  function image(t) {
+    // Lissage base sur le temps : meme vitesse meme si l'ecran perd des images.
+    var k = 1 - Math.exp(-(temps ? t - temps : 16) / 60);
+    temps = t;
+    cx += (x - cx) * k; cy += (y - cy) * k;
+    curseur.style.transform = 'translate3d(' + cx + 'px,' + cy + 'px,0)';
+    if (reste) {
+      var d = Math.abs(reste) < 2 ? reste : Math.round(reste * k) || (reste > 0 ? 1 : -1);
+      reste -= d; defiler(0, d);
+    }
+    if (reste || Math.abs(x - cx) > 0.5 || Math.abs(y - cy) > 0.5) requestAnimationFrame(image);
+    else anime = false;
+  }
+
+  function aller() {
+    var t = champ.value.trim();
+    if (!t) return;
+    if (!/^https?:\/\//.test(t)) t = /^[^ ]+\.[^ ]+$/.test(t) ? 'https://' + t : 'https://duckduckgo.com/?q=' + encodeURIComponent(t);
+    location.href = t;
+  }
 
   function bouton(texte, action) {
     var b = document.createElement('button');
@@ -60,11 +83,17 @@
     bouton(leger ? 'Mode léger : oui' : 'Mode léger : non', function () {
       ecrire('pb_leger', leger ? '0' : '1'); location.reload();
     });
+    champ = document.createElement('input');
+    champ.placeholder = 'Adresse ou recherche';
+    champ.style.cssText = 'flex:1;font:18px sans-serif;padding:8px 12px;background:#fff;color:#000;border:0;border-radius:6px';
+    champ.onkeydown = function (e) { if (e.keyCode === 13 || e.keyCode === 65376) aller(); };
+    barre.appendChild(champ);
+    bouton('Aller', aller);
     curseur = document.createElement('div');
     curseur.id = 'pb-cur';
     document.documentElement.appendChild(barre);
     document.documentElement.appendChild(curseur);
-    x = Math.round(innerWidth / 2); y = Math.round(innerHeight / 2);
+    x = cx = Math.round(innerWidth / 2); y = cy = Math.round(innerHeight / 2);
     placer();
   }
 
@@ -84,16 +113,16 @@
   function bouger(dir) {
     var t = Date.now();
     // Appuis rapproches dans la meme direction : le curseur accelere.
-    pas = (dir === dirPrec && t - dernier < 350) ? Math.min(pas * 1.45, 220) : 24;
+    pas = (dir === dirPrec && t - dernier < 450) ? Math.min(pas * 1.35, 200) : 40;
     dernier = t; dirPrec = dir;
     var bas = innerHeight - 30, droite = innerWidth - 30;
     if (dir === 37) x -= pas;
     if (dir === 39) x += pas;
-    if (dir === 38) { if (y <= 30) { if (scrollY <= 0) barre.style.display = 'flex'; defiler(0, -innerHeight * 0.6); } y -= pas; }
-    if (dir === 40) { if (y >= bas) defiler(0, innerHeight * 0.6); y += pas; }
+    if (dir === 38) { if (y <= 70) reste = Math.min(reste, 0) - innerHeight * 0.4; y -= pas; }
+    if (dir === 40) { if (y >= bas - 40) reste = Math.max(reste, 0) + innerHeight * 0.4; y += pas; }
     x = Math.max(4, Math.min(droite + 26, x));
     y = Math.max(4, Math.min(bas, y));
-    if (y > 80) barre.style.display = 'none';
+    barre.style.display = y <= 70 ? 'flex' : 'none';
     placer();
   }
 
